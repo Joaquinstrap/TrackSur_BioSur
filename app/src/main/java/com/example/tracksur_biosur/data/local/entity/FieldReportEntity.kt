@@ -14,6 +14,7 @@ data class FieldReportEntity(
     val photoPath: String? = null,
     val extractedTextOcr: String? = null,
     val operatorRun: String? = null,
+    val equipos: String? = null,
     val isDraft: Boolean = false,
 
 

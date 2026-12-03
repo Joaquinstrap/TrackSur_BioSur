@@ -1,0 +1,28 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Backend Spring Boot
+backend-spring/.gradle/
+backend-spring/**/build/
+backend-spring/data/
+backend-spring/*.log
+backend-spring/*.err
+
+
+# Sistema operativo / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Nota: para esta entrega academica SI se incluyen app/keystore/bitacora-release.jks
+# y keystore.properties, porque la rubrica exige mostrar la configuracion de firma.
+# En un proyecto real ambos archivos deben excluirse del control de versiones.

@@ -24,6 +24,9 @@ data class FieldReport(
     //Guarda el run del trabajador cuando este firme y confirme el envio
     val operatorRun: String? = null,
 
+    //Equipos de trabajo (maquinaria/herramientas) usados, separados por "|"
+    val equipos: String? = null,
+
     //Este valor es un booleano que verificara si el formulario permanece como borrador o fue enviado
     //Siendo true si es borrador o false si ya fue enviado
     val isDraft: Boolean = false,

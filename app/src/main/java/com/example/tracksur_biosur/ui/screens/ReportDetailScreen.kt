@@ -162,6 +162,25 @@ fun ReportDetailScreen(
                         )
                     }
 
+                    // Equipos de trabajo
+                    if (!report.equipos.isNullOrBlank()) {
+                        HorizontalDivider(color = Color(0xFFE0E0E0))
+
+                        Column {
+                            Text(
+                                text = "Equipos de trabajo",
+                                fontSize = 12.sp,
+                                color = Color.Gray,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = report.equipos.orEmpty(),
+                                fontSize = 14.sp,
+                                color = Color(0xFF212121)
+                            )
+                        }
+                    }
+
                     HorizontalDivider(color = Color(0xFFE0E0E0))
 
                     // Fecha y hora

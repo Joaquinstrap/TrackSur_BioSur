@@ -1,8 +1,11 @@
 package com.example.tracksur_biosur.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -114,27 +117,6 @@ fun CreateReportScreen(
         }
     }
 
-    val gallerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
-    ){ uri : List<Uri> ->
-        uri.forEach{uri ->
-            try{
-                val inputStream = context. contentResolver.openInputStream(uri)
-                val file = File(
-                    context.getExternalFilesDir(Environment.DIRECTORY_PICTURES),
-                    "biosur_galeria_${System.currentTimeMillis()}_${(100..999).random()}.jpg"
-                )
-                file.outputStream().use {output -> inputStream?.copyTo(output)}
-
-                viewModel.onPhotoCaptured(file.absolutePath)
-            } catch (e:Exception){
-                android.util.Log.e("GALLERY_ERROR","Error al cargar desde galeria: ${e.message}")
-            }
-
-        }
-
-    }
-
 
 
 
@@ -150,7 +132,7 @@ fun CreateReportScreen(
     )
 
     // Comprueba si el usuario ha escrito algo antes de salir
-    val isFormDirty = uiState.category.isNotBlank() || uiState.description.isNotBlank() || uiState.operatorRun.isNotBlank()
+    val isFormDirty = uiState.category.isNotBlank() || uiState.description.isNotBlank() || uiState.operatorRun.isNotBlank() || uiState.equipos.isNotBlank()
 
     fun handleBackPress() {
         if (isFormDirty) {
@@ -277,7 +259,10 @@ fun CreateReportScreen(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 1. Selector de Categoría (Dropdown)
@@ -338,7 +323,46 @@ fun CreateReportScreen(
                     )
                 )
 
-                // 3. Campo RUN del Operador con validación Módulo 11 en tiempo real
+                // Botón Escáner OCR (abre la cámara y agrega el texto a la descripción)
+                OutlinedButton(
+                    onClick = {
+                        isOcrMode = true
+                        checkAndLaunchCamera() },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFFE8F5E9),
+                        contentColor = Color.Black
+                    ),
+                    border = BorderStroke(1.dp, Color(0xFF1B5E20))
+                ) {
+                    Text("Escáner", fontSize = 13.sp, maxLines = 1)
+                }
+
+                // 3. Equipos de trabajo utilizados (texto libre)
+                OutlinedTextField(
+                    value = uiState.equipos,
+                    onValueChange = { viewModel.onEquiposChanged(it) },
+                    label = { Text("Equipos de trabajo utilizados", color = Color.DarkGray) },
+                    placeholder = { Text("Ej: Camión, hidrolavadora, bomba de vacío...", color = Color.Gray) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.Black,
+                        unfocusedTextColor = Color.Black,
+                        focusedPlaceholderColor = Color.Gray,
+                        unfocusedPlaceholderColor = Color.Gray,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        focusedLabelColor = Color(0xFF2E7D32),
+                        unfocusedLabelColor = Color.DarkGray
+                    )
+                )
+
+                // 4. Campo RUN del Operador con validación Módulo 11 en tiempo real
                 OutlinedTextField(
                     value = uiState.operatorRun,
                     onValueChange = { viewModel.onOperatorRunChanged(it) },
@@ -429,28 +453,19 @@ fun CreateReportScreen(
 
 
 
-                        Row(
-
+                        OutlinedButton(
+                            onClick = {
+                                isOcrMode = false
+                                checkAndLaunchCamera() },
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ){
-                            OutlinedButton(
-                                onClick = {
-                                    isOcrMode = false
-                                    checkAndLaunchCamera()},
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp)
-                            ){
-                                Text("Foto Terreno", fontSize = 12.sp)
-                            }
-
-                            OutlinedButton(
-                                onClick = {gallerLauncher.launch("image/*")},
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp)
-                            ){
-                                Text("Adjuntar galeria", fontSize = 12.sp)
-                            }
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color(0xFFE3F2FD),
+                                contentColor = Color(0xFF001F5B)
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFF90CAF9))
+                        ) {
+                            Text("Tomar foto de terreno", fontSize = 12.sp)
                         }
                     }
                 }
@@ -466,29 +481,19 @@ fun CreateReportScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Botón Escáner
-                OutlinedButton(
-                    onClick = {
-                        isOcrMode = true
-                        checkAndLaunchCamera() },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF2E7D32))
-                ) {
-                    Text(if(uiState.photoPath != null) "Escaner" else "Foto Adjunta",
-                        fontSize = 13.sp,
-                        maxLines = 1)
-                }
-
-                // Botón Guardar Borrador
+                // Botón Guardar Borrador (30% del ancho)
                 OutlinedButton(
                     onClick = {
                         viewModel.saveReport(isDraft = true)
                         onNavigateBack()
                     },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(0.3f),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFFFFF1F4),
+                        contentColor = Color(0xFF212121)
+                    ),
+                    border = BorderStroke(1.dp, Color(0xFF800020))
                 ) {
                     Text("Borrador")
                 }
@@ -519,7 +524,7 @@ fun CreateReportScreen(
                         disabledContainerColor = Color(0xFFE0E0E0),
                         disabledContentColor = Color(0xFF9E9E9E)
                     ),
-                    modifier = Modifier.weight(1.1f)
+                    modifier = Modifier.weight(0.7f)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,

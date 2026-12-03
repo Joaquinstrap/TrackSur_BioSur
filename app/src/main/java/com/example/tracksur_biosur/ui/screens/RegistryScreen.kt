@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.tracksur_biosur.domain.model.FieldReport
+import com.example.tracksur_biosur.ui.components.WeatherCard
 import com.example.tracksur_biosur.ui.viewmodel.ReportViewModel
 import java.text.SimpleDateFormat
 import androidx.compose.material.icons.filled.Delete
@@ -35,6 +36,11 @@ fun RegistryScreen(
     onNavigateToDetail:() -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // Carga el clima de la API externa al abrir la pantalla de Inicio.
+    LaunchedEffect(Unit) {
+        viewModel.loadWeather()
+    }
 
     // Filtro de reportes según su estado
     val drafts = remember(uiState.reports) { uiState.reports.filter { it.isDraft } }
@@ -106,6 +112,16 @@ fun RegistryScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item { Spacer(modifier = Modifier.height(8.dp)) }
+
+            // API externa: clima actual del terreno (Retrofit)
+            item {
+                WeatherCard(
+                    weather = uiState.weather,
+                    loading = uiState.weatherLoading,
+                    error = uiState.weatherError,
+                    onRefresh = { viewModel.loadWeather() }
+                )
+            }
 
             // Sección 1: Borradores
             item {

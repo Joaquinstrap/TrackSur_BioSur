@@ -1,5 +1,7 @@
 package com.example.tracksur_biosur.domain.usecase
 
+import com.example.tracksur_biosur.util.RunFormatter
+
 class ValidateRunUseCase {
     //Clase cuya funcion es la validacion del run segun la normativa Chilena
 
@@ -11,11 +13,9 @@ class ValidateRunUseCase {
     }
 
     fun execute(run:String): Result {
-        val cleanRun = run.replace(" ", "")
-            .replace("-","")
-            .replace(" ","")
-            .trim()
-            .uppercase()
+        // Se normaliza igual que en la UI y en los microservicios:
+        // sin puntos, sin guion, sin espacios y en mayusculas.
+        val cleanRun = RunFormatter.normalize(run)
 
         if(cleanRun.isEmpty()){
             return Result.Error("El Run del trabajador es obligatorio")

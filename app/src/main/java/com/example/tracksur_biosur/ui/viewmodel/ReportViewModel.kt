@@ -2,6 +2,9 @@ package com.example.tracksur_biosur.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.tracksur_biosur.data.remote.ServiceConnection
+import com.example.tracksur_biosur.data.remote.SyncManager
+import com.example.tracksur_biosur.data.remote.weather.WeatherRepository
 import com.example.tracksur_biosur.domain.model.FieldReport
 import com.example.tracksur_biosur.domain.repository.FieldReportRepository
 import com.example.tracksur_biosur.domain.usecase.ValidateRunUseCase
@@ -13,7 +16,9 @@ import kotlinx.coroutines.launch
 
 class ReportViewModel(
     private val repository: FieldReportRepository,
-    private val validateRunUseCase: ValidateRunUseCase = ValidateRunUseCase()
+    private val validateRunUseCase: ValidateRunUseCase = ValidateRunUseCase(),
+    private val syncManager: SyncManager? = null,
+    private val weatherRepository: WeatherRepository = WeatherRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReportUiState())
@@ -83,6 +88,13 @@ class ReportViewModel(
         }
     }
 
+    // Actualiza el texto libre de equipos de trabajo utilizados
+    fun onEquiposChanged(equipos: String) {
+        _uiState.update { currentState ->
+            currentState.copy(equipos = equipos)
+        }
+    }
+
 
 
     // 1. Cargar borrador existente en el formulario para editarlo
@@ -94,6 +106,7 @@ class ReportViewModel(
                 category = report.categoria,
                 description = report.descripcion,
                 operatorRun = report.operatorRun ?: "",
+                equipos = report.equipos.orEmpty(),
                 photoPath = path,
                 extractedTextOcr = report.extractedTextOcr,
                 isRunValid = true,
@@ -110,6 +123,7 @@ class ReportViewModel(
                 category = "",
                 description = "",
                 operatorRun = "",
+                equipos = "",
                 photoPath = emptyList(),
                 extractedTextOcr = null,
                 isRunValid = true,
@@ -147,11 +161,70 @@ class ReportViewModel(
                 photoPath = joinedPhotos,
                 extractedTextOcr = currentState.extractedTextOcr,
                 operatorRun = currentState.operatorRun.ifBlank { null },
+                equipos = currentState.equipos.trim().ifBlank { null },
                 isDraft = isDraft
             )
 
-            repository.saveReport(report)
+            val savedId = repository.saveReport(report).toInt()
+            val savedReport = if (report.id == 0) report.copy(id = savedId) else report
+
+            _uiState.update { it.copy(isLoading = false) }
             prepareNewReport()
+
+            // Los borradores se quedan solo en Room. Un informe oficial se
+            // intenta enviar a los microservicios; si fallan, sigue local.
+            if (!isDraft && syncManager != null && !savedReport.operatorRun.isNullOrBlank()) {
+                val message = syncManager.syncReportAfterSave(savedReport)
+                _uiState.update { it.copy(syncMessage = message) }
+                refreshServerStatus()
+            }
+        }
+    }
+
+    /** Consulta el estado de los dos microservicios. */
+    fun refreshServerStatus() {
+        val manager = syncManager ?: return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    registroStatus = it.registroStatus.copy(connection = ServiceConnection.CHECKING),
+                    antecedentesStatus = it.antecedentesStatus.copy(connection = ServiceConnection.CHECKING)
+                )
+            }
+
+            val (registro, antecedentes) = manager.checkStatus()
+            _uiState.update {
+                it.copy(registroStatus = registro, antecedentesStatus = antecedentes)
+            }
+        }
+    }
+
+    /** Registra los RUN pendientes y sube los informes entregados. */
+    fun synchronize() {
+        val manager = syncManager ?: return
+        if (_uiState.value.isSyncing) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSyncing = true, syncMessage = "Sincronizando informes...")
+            }
+
+            val outcome = manager.synchronize(_uiState.value.reports)
+
+            _uiState.update {
+                it.copy(
+                    isSyncing = false,
+                    registroStatus = outcome.registro,
+                    antecedentesStatus = outcome.antecedentes,
+                    remoteReports = outcome.remoteReports,
+                    remoteSummary = outcome.remoteSummary,
+                    syncedClientIds = outcome.remoteReports
+                        .mapNotNull { remote -> remote.clientId }
+                        .toSet(),
+                    syncMessage = outcome.message
+                )
+            }
         }
     }
 
@@ -159,6 +232,32 @@ class ReportViewModel(
     fun deleteReport(report: FieldReport) {
         viewModelScope.launch {
             repository.deleteReport(report)
+        }
+    }
+
+    /**
+     * Consume la API externa de clima con Retrofit.
+     * Si falla, deja el resto de la app intacto (solo muestra un error en la tarjeta).
+     */
+    fun loadWeather() {
+        if (_uiState.value.weatherLoading) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(weatherLoading = true, weatherError = null) }
+
+            try {
+                val info = weatherRepository.current()
+                _uiState.update {
+                    it.copy(weather = info, weatherLoading = false, weatherError = null)
+                }
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        weatherLoading = false,
+                        weatherError = error.message ?: "No se pudo consultar el clima"
+                    )
+                }
+            }
         }
     }
 

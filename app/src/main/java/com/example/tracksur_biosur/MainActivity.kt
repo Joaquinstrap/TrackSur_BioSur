@@ -12,6 +12,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.tracksur_biosur.data.local.database.AppDataBase
+import com.example.tracksur_biosur.data.remote.ServerConfig
+import com.example.tracksur_biosur.data.remote.SyncManager
 import com.example.tracksur_biosur.data.repository.FieldReportRepositoryImpl
 import com.example.tracksur_biosur.ui.navigation.Screen
 import com.example.tracksur_biosur.ui.screens.CreateReportScreen
@@ -30,8 +32,12 @@ class MainActivity : ComponentActivity() {
         val database = AppDataBase.getDataBase(applicationContext)
         val repository = FieldReportRepositoryImpl(database.fieldReportDao())
 
-        // 2. ViewModel con Repositorio
-        val viewModel = ReportViewModel(repository)
+        // 1.1 Configuración de los microservicios (URLs persistentes + deviceId)
+        ServerConfig.init(applicationContext)
+        val syncManager = SyncManager()
+
+        // 2. ViewModel con Repositorio e integración con microservicios
+        val viewModel = ReportViewModel(repository, syncManager = syncManager)
 
         setContent {
             TrackSur_BioSurTheme {
